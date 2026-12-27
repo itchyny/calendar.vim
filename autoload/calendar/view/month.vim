@@ -152,7 +152,8 @@ function! s:self.set_contents() dict abort
   let wn = calendar#week#week_index(days[0])
   let ld = wn + len(days)
   let events = b:calendar.event.get_events(day.get_year(), day.get_month())
-  let longevt = []
+  let firstday = wn ? prev_days[-wn] : days[0]
+  let longevt = calendar#event#ongoing(events, firstday, max([h - 2, 0]))
   let self.syntax_name = {}
   let self.length = {}
   let event_start_time = calendar#setting#get('event_start_time')
@@ -191,12 +192,9 @@ function! s:self.set_contents() dict abort
     let hh = 1 <= h - 2 ? range(1, h - 2 - (v.heightincr && j == 5)) : []
     for x in hh
       if longevtIndex < len(longevt) && longevt[longevtIndex].viewoffset == x
-        let lastday = d.get_day() == longevt[longevtIndex].endymd[2] ||
-              \ (get(longevt[longevtIndex], 'isTimeEvent') &&
-              \  longevt[longevtIndex].endhms == [0, 0, 0] &&
-              \  calendar#day#new(longevt[longevtIndex].endymd[0], longevt[longevtIndex].endymd[1], longevt[longevtIndex].endymd[2]).sub(d) == 1
-              \ )
-        let nextweek = i == 6 && d.get_day() < longevt[longevtIndex].endymd[2]
+        let remaining = calendar#event#days_left(longevt[longevtIndex], d)
+        let lastday = remaining == 0
+        let nextweek = i == 6 && remaining > 0
         if len(longevt[longevtIndex].rest) || i == 0
           let eventorigtext = i ? longevt[longevtIndex].rest : ('«=' . longevt[longevtIndex].summary)
           let strpart = i ? calendar#string#strwidthpart(eventorigtext, f.width) : ''

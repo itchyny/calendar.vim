@@ -57,3 +57,29 @@ function! s:suite.parse_title()
     call s:assert.equals(calendar#view#event#parse_title(src, 1), expected, message)
   endfor
 endfunction
+
+function! s:suite.ongoing_events_before_view()
+  let first = calendar#day#new(2027, 2, 1)
+  let events = {
+        \ '2027-1-9': {'events': [
+        \   {'summary': 'earlier', 'endymd': [2027, 2, 2], 'endhms': [0, 0, 0]},
+        \   {'summary': 'ended', 'endymd': [2027, 1, 31], 'endhms': [0, 0, 0]}]},
+        \ '2027-1-30': {'events': [
+        \   {'summary': 'last day', 'endymd': [2027, 2, 1], 'endhms': [0, 0, 0]},
+        \   {'summary': 'midnight', 'endymd': [2027, 2, 1], 'endhms': [0, 0, 0], 'isTimeEvent': 1},
+        \   {'summary': 'timed', 'endymd': [2027, 2, 1], 'endhms': [10, 0, 0], 'isTimeEvent': 1}]},
+        \ '2027-2-1': {'events': [{'summary': 'today', 'endymd': [2027, 2, 1]}]}}
+  let result = calendar#event#ongoing(events, first, 10)
+  call s:assert.equals(map(copy(result), 'v:val.summary'), ['earlier', 'last day', 'timed'])
+  call s:assert.equals(map(copy(result), 'v:val.viewoffset'), [1, 2, 3])
+  call s:assert.equals(len(calendar#event#ongoing(events, first, 2)), 2)
+  call s:assert.equals(calendar#event#ongoing(events, first, 0), [])
+  call s:assert.false(has_key(events['2027-1-9'].events[0], 'viewoffset'))
+endfunction
+
+function! s:suite.event_days_left()
+  let day = calendar#day#new(2027, 1, 31)
+  call s:assert.equals(calendar#event#days_left({'endymd': [2027, 2, 2]}, day), 2)
+  let midnight = {'endymd': [2027, 2, 1], 'endhms': [0, 0, 0], 'isTimeEvent': 1}
+  call s:assert.equals(calendar#event#days_left(midnight, day), 0)
+endfunction

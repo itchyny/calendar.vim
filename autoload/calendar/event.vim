@@ -21,6 +21,51 @@ function! calendar#event#new() abort
   return self
 endfunction
 
+function! s:compare_dates(left, right) abort
+  let left = map(split(a:left, '-'), 'str2nr(v:val)')
+  let right = map(split(a:right, '-'), 'str2nr(v:val)')
+  return calendar#day#new(left[0], left[1], left[2]).sub(calendar#day#new(right[0], right[1], right[2]))
+endfunction
+
+" Offset of the last displayed day from the given day.
+function! calendar#event#days_left(event, day) abort
+  let end = a:event.endymd
+  let offset = calendar#day#new(end[0], end[1], end[2]).sub(a:day)
+  return offset - (get(a:event, 'isTimeEvent') && a:event.endhms == [0, 0, 0])
+endfunction
+
+" Return ongoing events whose start lies before the first displayed day.
+" Event dates from local and Google sources use inclusive endymd for all-day
+" events; timed events ending at midnight exclude that final date.
+function! calendar#event#ongoing(events, firstday, slots) abort
+  let result = []
+  if a:slots <= 0
+    return result
+  endif
+  for key in sort(keys(a:events), 's:compare_dates')
+    let date = map(split(key, '-'), 'str2nr(v:val)')
+    if calendar#day#new(date[0], date[1], date[2]).sub(a:firstday) >= 0
+      break
+    endif
+    for event in a:events[key].events
+      if !has_key(event, 'summary') || get(event, 'isHoliday') || get(event, 'isMoon') || get(event, 'isDayNum') || get(event, 'isWeekNum')
+        continue
+      endif
+      if calendar#event#days_left(event, a:firstday) < 0
+        continue
+      endif
+      let ongoing = deepcopy(event)
+      let ongoing.viewoffset = len(result) + 1
+      let ongoing.rest = ''
+      call add(result, ongoing)
+      if len(result) == a:slots
+        return result
+      endif
+    endfor
+  endfor
+  return result
+endfunction
+
 let s:self = {}
 
 let s:self.__events = {}
