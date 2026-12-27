@@ -277,10 +277,11 @@ function! s:instance.set_contents() dict abort
   let wnum = sub / 7
   let ld = wn + len(days)
   let events = b:calendar.event.get_events(day.get_year(), day.get_month())
-  let head = self.get_min_day().sub(wn ? prev_days[-wn] : days[0])
+  let firstday = self.get_min_day()
+  let head = firstday.sub(wn ? prev_days[-wn] : days[0])
   let range = range(head, head + self.daynum - 1)
   let [self.min_hour, self.max_hour] = self.min_max_hour()
-  let longevt = []
+  let longevt = calendar#event#ongoing(events, firstday, max([h - 2, 0]))
   let longtimeevt = []
   let self.timeevent_syntax = []
   let event_start_time = calendar#setting#get('event_start_time')
@@ -320,12 +321,10 @@ function! s:instance.set_contents() dict abort
     let longevtIndex = 0
     for x in hh
       if longevtIndex < len(longevt) && longevt[longevtIndex].viewoffset == x
-        let lastday = d.get_day() == longevt[longevtIndex].endymd[2] ||
-              \ (get(longevt[longevtIndex], 'isTimeEvent') &&
-              \  longevt[longevtIndex].endhms == [0, 0, 0] &&
-              \  calendar#day#new(longevt[longevtIndex].endymd[0], longevt[longevtIndex].endymd[1], longevt[longevtIndex].endymd[2]).sub(d) == 1
-              \ )
-        let eventtext = repeat('=', v.inner_width - lastday) . (lastday ? ']' : '')
+        let lastday = calendar#event#days_left(longevt[longevtIndex], d) == 0
+        let eventtext = p == head
+              \ ? calendar#string#truncate('«=' . longevt[longevtIndex].summary . ' ' . repeat('=', v.inner_width), v.inner_width - lastday) . (lastday ? ']' : '')
+              \ : repeat('=', v.inner_width - lastday) . (lastday ? ']' : '')
         let splitter = i ? repeat('=', f.width) : f.vertical
         let s[y + x] .= splitter . eventtext
         if has_key(longevt[longevtIndex], 'syntax')
